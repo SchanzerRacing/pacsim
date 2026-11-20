@@ -200,8 +200,6 @@ std::vector<Landmark> PerceptionSensor::addNoise(std::vector<Landmark>& in)
 std::vector<Landmark> PerceptionSensor::addClassProbailities(std::vector<Landmark>& in)
 {
     std::vector<Landmark> listNew;
-    bool detect_big_orange = true;
-    bool detect_timekeeping = true;
     std::uniform_real_distribution<double> unif(0, 1.0);
 
     std::vector<int> detectionClasses = { LandmarkType::UNKNOWN, LandmarkType::BLUE, LandmarkType::YELLOW,
