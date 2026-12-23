@@ -21,15 +21,33 @@ Example of a pipeline running in PacSim with visualizations in Foxglove:
   * Converter from [FSSIM](https://github.com/AMZ-Driverless/fssim) sdf to our track format.
 
 # Prerequisites
-This package is developed and tested on Ubuntu 22.04 with ROS2 Iron. 
+PacSim requires ROS 2, a C++17 compiler and CMake 3.14 or newer. From a
+workspace containing this package under `src/`, source ROS 2 and install the
+dependencies declared in `package.xml`, including `generate_parameter_library`.
 
-Install dependencies:
-
-`sudo apt install ros-iron-desktop ros-iron-xacro`
+```bash
+rosdep install --from-paths src --ignore-src -r -y
+colcon build --packages-select pacsim
+source install/setup.bash
+colcon test --packages-select pacsim --return-code-on-test-failure
+colcon test-result --verbose
+```
 
 # How to get started
 
-To get started with using PacSim, take a look at the [Getting Started README](https://github.com/PacSim/pacsim/blob/master/doc/getting_started.md) here.
+Run `ros2 launch pacsim example.launch.py` and see the [interface guide](doc/getting_started.md)
+for vehicle inputs. Set `PACSIM_REPORT_DIR` before launching to override the
+example's default report directory (`/tmp`).
+
+The simulator advances one millisecond per wall timer callback. At a
+`realtime_ratio` of 1.0 it targets 1 kHz. Missed timer periods slow the
+simulation without changing the integration step. Clock trigger services
+pause at the first step boundary at or after the requested time. A finish
+request can complete a paused run.
+
+Startup parameters are read-only and defined in
+[`src/pacsim_node_params.yaml`](src/pacsim_node_params.yaml). The sensor
+noise streams use `random_seed` (default 0), which is recorded in the YAML report.
 
 # Contributing
 Contributions in any form (reports, feedback, requests, submissions) are welcome. Preferably create an Issue or Pull request for that.

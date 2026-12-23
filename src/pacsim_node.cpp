@@ -1,5 +1,8 @@
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <functional>
+#include <stdexcept>
 
 #include <geometry_msgs/msg/transform_stamped.hpp>
 #include <tf2/LinearMath/Quaternion.h>
@@ -126,6 +129,12 @@ PacSimNode::PacSimNode(const rclcpp::NodeOptions & options)
   // Use a wall timer because this node publishes /clock.
 
   const std::chrono::duration<double> period(PacSim::timestep / params.realtime_ratio);
+  if (!std::isfinite(period.count()) || period < std::chrono::nanoseconds(1) ||
+    period >= std::chrono::nanoseconds::max())
+  {
+    throw std::invalid_argument("realtime_ratio produces an unsupported wall timer period");
+  }
+
   simulation_timer_ = create_wall_timer(
     period, std::bind(&PacSimNode::simulationTimerCallback, this));
 
@@ -135,23 +144,24 @@ PacSimNode::PacSimNode(const rclcpp::NodeOptions & options)
 void PacSimNode::simulationTimerCallback()
 {
   rosgraph_msgs::msg::Clock clockMsg;
-  clockMsg.clock = rclcpp::Time(static_cast<uint64_t>(simTime * 1e9));
+  clockMsg.clock = rclcpp::Time(sim_time_ns_);
   clockPub->publish(clockMsg);
 
-  const bool finished = engine->step(simTime, finish_requested_);
-  publishSensors();
+  const double time = simTimeSeconds();
+  const bool finished = engine->step(time, finish_requested_);
+  publishSensors(time);
 
-  simTime += PacSim::timestep;
+  sim_time_ns_ += static_cast<int64_t>(PacSim::timestep * 1e9);
 
   if (finished) {
     simulation_timer_->cancel();
     completion_.set_value();
-  } else if (simTime >= clockStopTime) {
+  } else if (sim_time_ns_ >= clock_stop_ns_) {
     simulation_timer_->cancel();
   }
 }
 
-void PacSimNode::publishSensors()
+void PacSimNode::publishSensors(double simTime)
 {
   // Vehicle pose and velocity
 
@@ -322,7 +332,7 @@ void PacSimNode::publishSensors()
 
 void PacSimNode::writeReport()
 {
-  Report report = engine->report(simTime);
+  Report report = engine->report(simTimeSeconds());
   report.seed = params.random_seed;
   report.track_name = params.track_name;
   reportToFile(report, params.report_file_dir);
@@ -330,27 +340,30 @@ void PacSimNode::writeReport()
 
 void PacSimNode::cbFuncLat(const pacsim::msg::StampedScalar & msg)
 {
-  engine->steer(msg.value, simTime);
+  engine->steer(msg.value, simTimeSeconds());
 }
 
 void PacSimNode::cbFuncTorquesInverterMin(const pacsim::msg::Wheels & msg)
 {
-  engine->setMinTorques({msg.fl, msg.fr, msg.rl, msg.rr, simTime}, simTime);
+  const double time = simTimeSeconds();
+  engine->setMinTorques({msg.fl, msg.fr, msg.rl, msg.rr, time}, time);
 }
 
 void PacSimNode::cbFuncTorquesInverterMax(const pacsim::msg::Wheels & msg)
 {
-  engine->setMaxTorques({msg.fl, msg.fr, msg.rl, msg.rr, simTime}, simTime);
+  const double time = simTimeSeconds();
+  engine->setMaxTorques({msg.fl, msg.fr, msg.rl, msg.rr, time}, time);
 }
 
 void PacSimNode::cbWheelspeeds(const pacsim::msg::Wheels & msg)
 {
-  engine->setWheelSpeeds({msg.fl, msg.fr, msg.rl, msg.rr, simTime}, simTime);
+  const double time = simTimeSeconds();
+  engine->setWheelSpeeds({msg.fl, msg.fr, msg.rl, msg.rr, time}, time);
 }
 
 void PacSimNode::cbPowerGround(const pacsim::msg::StampedScalar & msg)
 {
-  engine->setPowerGround(msg.value, simTime);
+  engine->setPowerGround(msg.value, simTimeSeconds());
 }
 
 void PacSimNode::cbFinishSignal(
@@ -364,7 +377,7 @@ void PacSimNode::cbFinishSignal(
 void PacSimNode::updateTimer()
 {
   // A finish request needs one last step even when the clock is paused.
-  if (!finish_requested_ && simTime >= clockStopTime) {
+  if (!finish_requested_ && sim_time_ns_ >= clock_stop_ns_) {
     simulation_timer_->cancel();
   } else if (simulation_timer_->is_canceled()) {
     simulation_timer_->reset();
@@ -375,8 +388,8 @@ void PacSimNode::cbClockTriggerAbsolute(
   const std::shared_ptr<pacsim::srv::ClockTriggerAbsolute::Request> request,
   std::shared_ptr<pacsim::srv::ClockTriggerAbsolute::Response> response)
 {
-  clockStopTime = rclcpp::Time(request->stop_time).seconds();
-  response->already_past = (clockStopTime < simTime);
+  clock_stop_ns_ = rclcpp::Time(request->stop_time).nanoseconds();
+  response->already_past = clock_stop_ns_ < sim_time_ns_;
   updateTimer();
 }
 
@@ -384,8 +397,9 @@ void PacSimNode::cbClockTriggerRelative(
   const std::shared_ptr<pacsim::srv::ClockTriggerRelative::Request> request,
   std::shared_ptr<pacsim::srv::ClockTriggerRelative::Response> response)
 {
-  clockStopTime = simTime + rclcpp::Duration(request->runtime).seconds();
-  response->stop_time = rclcpp::Time(static_cast<uint64_t>(clockStopTime * 1e9));
+  const auto runtime = rclcpp::Duration(request->runtime).nanoseconds();
+  clock_stop_ns_ = sim_time_ns_ + std::max<int64_t>(0, runtime);
+  response->stop_time = rclcpp::Time(clock_stop_ns_);
   updateTimer();
 }
 

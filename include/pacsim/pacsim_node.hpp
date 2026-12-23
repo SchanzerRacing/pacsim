@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <future>
 #include <limits>
 #include <map>
@@ -72,7 +73,8 @@ private:
   void handleTf2StaticTransforms();
 
   void simulationTimerCallback();
-  void publishSensors();
+  void publishSensors(double simTime);
+  double simTimeSeconds() const {return static_cast<double>(sim_time_ns_) / 1e9;}
   void updateTimer();
 
   pacsim::ParamListener param_listener_;
@@ -82,9 +84,10 @@ private:
   std::shared_ptr<Logger> logger;
   std::unique_ptr<pacsim::PacSim> engine;
 
-  double simTime = 0.0;
+  // Keep service deadlines and /clock on the same integer time base.
+  int64_t sim_time_ns_ = 0;
+  int64_t clock_stop_ns_ = std::numeric_limits<int64_t>::max();
   double last_ego_sample_time_ = 0.0;
-  double clockStopTime = std::numeric_limits<double>::max();
 
   bool finish_requested_{false};
   std::promise<void> completion_;

@@ -7,9 +7,10 @@ import time
 from uuid import uuid4
 
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
-from pacsim.srv import ClockTriggerRelative
+from pacsim.srv import ClockTriggerAbsolute, ClockTriggerRelative
 import pytest
 import rclpy
+from rosgraph_msgs.msg import Clock
 from std_srvs.srv import Empty
 
 
@@ -31,9 +32,24 @@ def simulation_args(tmp_path, prefix, **overrides):
     args = [str(executable), '--ros-args']
     for key, value in params.items():
         args.extend(['-p', f'{key}:={value}'])
-    for name in ['/clock', '/pacsim/clock_trigger/relative', '/pacsim/finish_signal']:
+    # Keep test traffic away from running simulators, including TF and vehicle commands.
+    args.extend(['-r', f'__ns:={prefix}'])
+    for name in [
+        '/clock', '/tf', '/tf_static', '/joint_states', '/pacsim/finish_signal',
+        '/pacsim/clock_trigger/absolute', '/pacsim/clock_trigger/relative',
+        '/pacsim/steering_setpoint', '/pacsim/torques_min', '/pacsim/torques_max',
+        '/pacsim/wheelspeed_setpoints', '/pacsim/powerground_setpoint',
+        '/pacsim/velocity', '/pacsim/wheelspeeds', '/pacsim/torques',
+        '/pacsim/track/landmarks', '/pacsim/track/visualization',
+        '/pacsim/steeringFront', '/pacsim/steeringRear', '/pacsim/ts/voltage',
+        '/pacsim/ts/current', '/pacsim/imu/cog_imu', '/pacsim/gnss/gnss_front',
+    ]:
         args.extend(['-r', f'{name}:={prefix}{name}'])
 
+    for sensor in ['livox_front', 'livox_left2', 'livox_right2']:
+        for topic in ['landmarks', 'visualization']:
+            name = f'/pacsim/perception/{sensor}/{topic}'
+            args.extend(['-r', f'{name}:={prefix}{name}'])
     return args
 
 
@@ -42,6 +58,7 @@ def simulation_args(tmp_path, prefix, **overrides):
     ('random_seed', '2147483648'),
     ('realtime_ratio', '0.0'),
     ('realtime_ratio', '-1.0'),
+    ('realtime_ratio', '1.0e+12'),
     ('track_name', "''"),
 ])
 def test_invalid_parameters(tmp_path, name, value):
@@ -63,8 +80,14 @@ def test_paused_shutdown(tmp_path, stop_method):
     process = subprocess.Popen(args)
     try:
         clock = node.create_client(ClockTriggerRelative, prefix + '/pacsim/clock_trigger/relative')
+        absolute = node.create_client(ClockTriggerAbsolute, prefix + '/pacsim/clock_trigger/absolute')
+        ticks = []
+        node.create_subscription(
+            Clock, prefix + '/clock',
+            lambda msg: ticks.append(msg.clock.sec * 1_000_000_000 + msg.clock.nanosec), 100)
         finish = node.create_client(Empty, prefix + '/pacsim/finish_signal')
         assert clock.wait_for_service(timeout_sec=10)
+        assert absolute.wait_for_service(timeout_sec=10)
         assert finish.wait_for_service(timeout_sec=10)
 
         def advance(runtime_ns=0):
@@ -76,18 +99,40 @@ def test_paused_shutdown(tmp_path, stop_method):
             stamp = future.result().stop_time
             return stamp.sec * 1_000_000_000 + stamp.nanosec
 
+        def wait_until_paused_at(target):
+            deadline = time.monotonic() + 3
+            while (not ticks or ticks[-1] < target - 1_000_000) and time.monotonic() < deadline:
+                rclpy.spin_once(node, timeout_sec=0.05)
+            assert ticks[-1] == target - 1_000_000
+            assert advance() == target
+
+        def stop_at(target):
+            request = ClockTriggerAbsolute.Request()
+            request.stop_time.sec, request.stop_time.nanosec = divmod(target, 1_000_000_000)
+            future = absolute.call_async(request)
+            rclpy.spin_until_future_complete(node, future, timeout_sec=3)
+            assert future.done()
+            return future.result().already_past
+
+        deadline = time.monotonic() + 5
+        while not ticks and time.monotonic() < deadline:
+            rclpy.spin_once(node, timeout_sec=0.05)
+        assert ticks, "No clock messages received before pausing"
+
         stopped_at = advance()
         time.sleep(0.1)
         assert advance() == stopped_at
 
         # Resume for 20 ms, then verify the timer stopped at the requested step.
         target = advance(20_000_000)
-        assert abs(target - stopped_at - 20_000_000) <= 1
-        time.sleep(0.3)
-        resumed_at = advance()
-        assert target - 1 <= resumed_at <= target + 1_000_001
-        time.sleep(0.1)
-        assert advance() == resumed_at
+        assert target == stopped_at + 20_000_000
+        wait_until_paused_at(target)
+
+        assert stop_at(target - 1)
+        assert not stop_at(target)
+        assert not stop_at(target + 10_000_000)
+        wait_until_paused_at(target + 10_000_000)
+
         if stop_method == 'finish':
             finish.call_async(Empty.Request())
         else:

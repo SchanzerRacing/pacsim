@@ -4,9 +4,9 @@
 
 GnssSensor::GnssSensor()
 {
-    this->rate = rate;
+    this->rate = 0.0;
     this->lastSampleTime = 0.0;
-    this->deadTime = deadTime;
+    this->deadTime = 0.0;
 }
 
 void GnssSensor::readConfig(ConfigElement& config)
