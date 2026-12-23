@@ -1,3 +1,5 @@
+#pragma once
+
 #include "VehicleModel/VehicleModelInterface.hpp"
 
 #include "transform.hpp"
@@ -95,7 +97,7 @@ public:
 
     std::array<Eigen::Vector3d, 4> getWheelPositions()
     {
-        auto rotMat = eulerAnglesToRotMat(this->orientation).transpose();
+        const Eigen::Matrix3d rotMat = eulerAnglesToRotMat(this->orientation).transpose();
         Eigen::Vector3d FL = rotMat * Eigen::Vector3d(this->lf, this->sf * 0.5, 0.0) + this->position;
         Eigen::Vector3d FR = rotMat * Eigen::Vector3d(this->lf, -this->sf * 0.5, 0.0) + this->position;
         Eigen::Vector3d RL = rotMat * Eigen::Vector3d(-this->lr, this->sr * 0.5, 0.0) + this->position;

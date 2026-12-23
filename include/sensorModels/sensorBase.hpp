@@ -55,7 +55,7 @@ protected:
     double lastSampleTime;
     double deadTime;
     std::queue<T> deadTimeQueue;
-    int numFrames;
+    int numFrames = 0;
     std::mt19937 randomGenerator { 0 };
 };
 

@@ -102,8 +102,8 @@ std::vector<bool> CompetitionLogic::pointsInTrackConnected(Track& track, std::ve
 
     // step 2 find closest cone to car
     double bestDist = std::numeric_limits<double>::max();
-    size_t indexLeft;
-    size_t indexRight;
+    size_t indexLeft = 0;
+    size_t indexRight = 0;
     for (size_t i = 0; i < track.left_lane.size(); ++i)
     {
         double dist = (track.left_lane[i].position.head(2) - referencePoint).norm();
@@ -331,6 +331,7 @@ bool CompetitionLogic::evaluateOffCourse(
         if ((!alreadyOC) && (discipline == Discipline::AUTOCROSS || discipline == Discipline::TRACKDRIVE))
         {
             Penalty p;
+            p.position = position;
             p.lap = lapTimes.size();
             p.penalty_time = 10.0;
             p.reason = PENALTY_TYPE::OC;
@@ -416,6 +417,7 @@ void CompetitionLogic::evaluateConeHit(
         if (!closeCones.at(i)->beenHit && hitStatus)
         {
             Penalty p;
+            p.position = position;
             p.lap = lapTimes.size();
             p.occurence_time = time;
             p.reason = PENALTY_TYPE::DOO;
@@ -617,6 +619,7 @@ bool CompetitionLogic::checkUSS(Track track, double time, Eigen::Vector3d positi
         if (!ussTriggered && ret && discipline == Discipline::TRACKDRIVE)
         {
             Penalty p;
+            p.position = position;
             p.lap = lapTimes.size();
             p.occurence_time = time;
             p.reason = PENALTY_TYPE::USS;

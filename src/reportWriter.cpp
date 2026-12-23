@@ -1,3 +1,6 @@
+#include <filesystem>
+#include <stdexcept>
+
 #include "reportWriter.hpp"
 
 bool reportToFile(Report report, std::string dir)
@@ -112,9 +115,16 @@ bool reportToFile(Report report, std::string dir)
     out << YAML::EndMap;
     out << YAML::EndMap;
     strftime(buffer, 80, "%F-%H-%M-%S", timeinfo);
-    std::string path = dir + "/report-" + std::string(buffer) + ".yaml";
+    std::filesystem::create_directories(dir);
+    const auto path = std::filesystem::path(dir) / ("report-" + std::string(buffer) + ".yaml");
+
     std::ofstream fout(path);
     fout << out.c_str();
+    fout.close();
+
+    if (!fout) {
+        throw std::runtime_error("Failed to write PacSim report to " + path.string());
+    }
 
     return true;
 }
