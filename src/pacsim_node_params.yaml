@@ -1,0 +1,69 @@
+pacsim:
+  track_name:
+    type: string
+    read_only: true
+    description: "Path to the track YAML file."
+    validation:
+      not_empty<>: null
+  grip_map_path:
+    type: string
+    read_only: true
+    description: "Path to the track grip map YAML file."
+    validation:
+      not_empty<>: null
+  track_frame:
+    type: string
+    read_only: true
+    description: "Parent frame for the simulated car transform."
+    validation:
+      not_empty<>: null
+  report_file_dir:
+    type: string
+    read_only: true
+    description: "Directory for competition reports."
+    validation:
+      not_empty<>: null
+  main_config_path:
+    type: string
+    read_only: true
+    description: "Path to the competition settings YAML file."
+    validation:
+      not_empty<>: null
+  perception_config_path:
+    type: string
+    read_only: true
+    description: "Path to the perception sensor YAML file."
+    validation:
+      not_empty<>: null
+  sensors_config_path:
+    type: string
+    read_only: true
+    description: "Path to the vehicle sensors YAML file."
+    validation:
+      not_empty<>: null
+  vehicle_model_config_path:
+    type: string
+    read_only: true
+    description: "Path to the vehicle model YAML file."
+    validation:
+      not_empty<>: null
+  discipline:
+    type: string
+    read_only: true
+    description: "Competition discipline used for lap counting and finish checks."
+    validation:
+      one_of<>: [["autocross", "trackdrive", "acceleration", "skidpad"]]
+  realtime_ratio:
+    type: double
+    default_value: 1.0
+    read_only: true
+    description: "Simulated seconds per wall-clock second."
+    validation:
+      gt<>: 0.0
+  random_seed:
+    type: int
+    default_value: 0
+    read_only: true
+    description: "Base seed for independent sensor noise streams."
+    validation:
+      bounds<>: [-2147483648, 2147483647]

@@ -1,3 +1,5 @@
+#pragma once
+
 #include "VehicleModel/VehicleModelInterface.hpp"
 
 #include "transform.hpp"
