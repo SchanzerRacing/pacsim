@@ -154,10 +154,10 @@ std::vector<bool> CompetitionLogic::pointsInTrackConnected(Track& track, std::ve
     for (int i = -7; i < 7; ++i)
     {
         Eigen::Vector2d right1
-            = track.right_lane.at((indexLeft + i - 1 + track.right_lane.size()) % track.right_lane.size())
+            = track.right_lane.at((indexRight + i - 1 + track.right_lane.size()) % track.right_lane.size())
                   .position.head(2);
         Eigen::Vector2d right2
-            = track.right_lane.at((indexLeft + i + track.right_lane.size()) % track.right_lane.size()).position.head(2);
+            = track.right_lane.at((indexRight + i + track.right_lane.size()) % track.right_lane.size()).position.head(2);
         Eigen::Vector2d left1
             = track.left_lane
                   .at((rightToLeft.at((indexRight + i - 1 + track.right_lane.size()) % track.right_lane.size())
