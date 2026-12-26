@@ -78,6 +78,13 @@ install(DIRECTORY urdf/ DESTINATION share/${PROJECT_NAME}/urdf PATTERN "Tires" E
 install(DIRECTORY urdf/Tires/ DESTINATION share/${PROJECT_NAME}/urdf)
 if(BUILD_TESTING)
   find_package(ament_cmake_pytest REQUIRED)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_track_limits test/test_track_limits.cpp
+    src/competitionLogic.cpp src/track/trackLoader.cpp src/types.cpp src/quaternion.cpp
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_include_directories(test_track_limits PRIVATE include)
+  ament_target_dependencies(test_track_limits rclcpp)
+  target_link_libraries(test_track_limits Eigen3::Eigen yaml-cpp)
   ament_add_pytest_test(test_paused_shutdown test/test_paused_shutdown.py TIMEOUT 45)
 endif()
 
