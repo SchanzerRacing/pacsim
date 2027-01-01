@@ -12,7 +12,6 @@ CompetitionLogic::CompetitionLogic(std::shared_ptr<Logger> logger, Track& track,
     started = false;
     startedTime = 0;
     lapCount = 0;
-    lastTriggerTime = 0;
     discipline = config.discipline;
     finishConditionsMetFirstTime = 0.0;
     finishConditionsMet = false;
@@ -180,10 +179,10 @@ std::vector<bool> CompetitionLogic::pointsInTrackConnected(Track& track, std::ve
     for (Eigen::Vector2d& point : points)
     {
         bool inTrack = false;
-        for (int i = 0; i < triPoints.size(); ++i)
+        for (const auto& triangle : triPoints)
         {
             inTrack = inTrack
-                || pointInTriangle(triPoints.at(i).at(0), triPoints.at(i).at(1), triPoints.at(i).at(2), point);
+                || pointInTriangle(triangle.at(0), triangle.at(1), triangle.at(2), point);
         }
         ret.push_back(inTrack);
     }
@@ -223,7 +222,6 @@ std::pair<bool, bool> CompetitionLogic::rayIntersectLineSegment(
         {
             return std::make_pair(false, false);
         }
-        double x = 1;
     }
     // not parallel but no intersect
     else
@@ -250,7 +248,7 @@ bool CompetitionLogic::pointInPolygon(std::vector<Eigen::Vector2d> polyPoints, E
         }
         iters += 1;
         Eigen::Vector2d rayDirection(std::cos(rayAngle), std::sin(rayAngle));
-        for (int i = 1; i < polyPoints.size(); ++i)
+        for (std::size_t i = 1; i < polyPoints.size(); ++i)
         {
             std::pair<bool, bool> intersectRes
                 = rayIntersectLineSegment(polyPoints[i - 1], polyPoints[i], point, Eigen::Vector2d(1, 0));
@@ -350,11 +348,11 @@ bool CompetitionLogic::carConePolyIntersect(std::vector<Eigen::Vector2d> carPoly
     // check
     bool result = false;
     // dont need to check last point because it's equal to first one
-    for (int i = 0; i < (conePoly.size() - 1); ++i)
+    for (std::size_t i = 0; i + 1 < conePoly.size(); ++i)
     {
         result = result || pointInPolygon(carPoly, conePoly.at(i));
     }
-    for (int i = 0; i < (carPoly.size() - 1); ++i)
+    for (std::size_t i = 0; i + 1 < carPoly.size(); ++i)
     {
         result = result || pointInPolygon(conePoly, carPoly.at(i));
     }
@@ -379,42 +377,41 @@ void CompetitionLogic::evaluateConeHit(
     Eigen::Vector2d rr = position.head(2) + rotM * rrLocal;
     std::vector<Eigen::Vector2d> pointsToBeChecked { fl, fr, rr, rl, fl };
 
-    double coneCheckDist = 5.0;
     double coneWidth = 0.228;
     std::vector<Landmark*> closeCones;
     double closeThresh = 5.0;
-    for (int i = 0; i < track.left_lane.size(); ++i)
+    for (auto& cone : track.left_lane)
     {
-        if ((position.head(2) - track.left_lane.at(i).position.head(2)).norm() <= closeThresh)
+        if ((position.head(2) - cone.position.head(2)).norm() <= closeThresh)
         {
-            closeCones.push_back(&track.left_lane.at(i));
+            closeCones.push_back(&cone);
         }
     }
-    for (int i = 0; i < track.right_lane.size(); ++i)
+    for (auto& cone : track.right_lane)
     {
-        if ((position.head(2) - track.right_lane.at(i).position.head(2)).norm() <= closeThresh)
+        if ((position.head(2) - cone.position.head(2)).norm() <= closeThresh)
         {
-            closeCones.push_back(&track.right_lane.at(i));
+            closeCones.push_back(&cone);
         }
     }
-    for (int i = 0; i < track.unknown.size(); ++i)
+    for (auto& cone : track.unknown)
     {
-        if ((position.head(2) - track.unknown.at(i).position.head(2)).norm() <= closeThresh)
+        if ((position.head(2) - cone.position.head(2)).norm() <= closeThresh)
         {
-            closeCones.push_back(&track.unknown.at(i));
+            closeCones.push_back(&cone);
         }
     }
 
-    for (int i = 0; i < closeCones.size(); ++i)
+    for (auto* cone : closeCones)
     {
-        Eigen::Vector2d conePos = closeCones.at(i)->position.head(2);
+        Eigen::Vector2d conePos = cone->position.head(2);
         Eigen::Vector2d p1 = conePos + Eigen::Vector2d(coneWidth * 0.5, coneWidth * 0.5);
         Eigen::Vector2d p2 = conePos + Eigen::Vector2d(coneWidth * 0.5, -coneWidth * 0.5);
         Eigen::Vector2d p3 = conePos + Eigen::Vector2d(-coneWidth * 0.5, -coneWidth * 0.5);
         Eigen::Vector2d p4 = conePos + Eigen::Vector2d(-coneWidth * 0.5, coneWidth * 0.5);
         std::vector<Eigen::Vector2d> conePoints { p1, p2, p3, p4, p1 };
         bool hitStatus = carConePolyIntersect(pointsToBeChecked, conePoints);
-        if (!closeCones.at(i)->beenHit && hitStatus)
+        if (!cone->beenHit && hitStatus)
         {
             Penalty p;
             p.position = position;
@@ -428,7 +425,7 @@ void CompetitionLogic::evaluateConeHit(
             }
             penalties.push_back(p);
         }
-        closeCones.at(i)->beenHit = closeCones.at(i)->beenHit || hitStatus;
+        cone->beenHit = cone->beenHit || hitStatus;
     }
 
     return;
@@ -455,7 +452,7 @@ bool CompetitionLogic::inLineSegement(Eigen::Vector2d a, Eigen::Vector2d b, Eige
 }
 
 int CompetitionLogic::timeKeepingStatus(
-    Eigen::Vector3d lm1, Eigen::Vector3d lm2, Eigen::Vector3d& position, Eigen::Vector3d& orientation)
+    Eigen::Vector3d lm1, Eigen::Vector3d lm2, Eigen::Vector3d& position, Eigen::Vector3d&)
 {
     Eigen::Vector2d transponderPosition = position.head(2);
     int ret = 0;
@@ -467,9 +464,8 @@ int CompetitionLogic::timeKeepingStatus(
     return ret;
 }
 
-void CompetitionLogic::evaluateTimeKeepingGateTrigger(Track track, double time, int index)
+void CompetitionLogic::evaluateTimeKeepingGateTrigger(Track track, double time, std::size_t i)
 {
-    int i = index;
     // start/finish
     if (i == 0)
     {
@@ -500,17 +496,15 @@ void CompetitionLogic::evaluateTimeKeepingGateTrigger(Track track, double time, 
     // sector time
     else
     {
-        double sectorTime = time - lastTriggerTime;
         currentSectorTimes.push_back(time);
     }
     triggerTimes[i].push_back(time);
-    lastTriggerTime = time;
 }
 
 void CompetitionLogic::evaluateTimeKeepings(
     Track& track, Eigen::Vector3d& position, Eigen::Vector3d& orientation, double time)
 {
-    for (int i = 0; i < track.time_keeping_gates.size(); ++i)
+    for (std::size_t i = 0; i < track.time_keeping_gates.size(); ++i)
     {
         int res = this->timeKeepingStatus(track.time_keeping_gates[i].first.position,
             track.time_keeping_gates[i].second.position, position, orientation);
@@ -843,27 +837,22 @@ void CompetitionLogic::fillReport(Report& report, double time)
         report.final_time_raw = 0.5 * (lapTimes.at(1) + lapTimes.at(3));
     }
     report.final_time = report.final_time_raw;
-    for (int i = 0; i < lapTimes.size(); ++i)
+    for (std::size_t i = 0; i < lapTimes.size(); ++i)
     {
         Report::LapTime time;
         time.time = lapTimes[i];
-        std::vector<double> sectors;
-        for (int j = 0; j < sectorTimes[i].size(); ++j)
-        {
-            sectors.push_back(sectorTimes[i][j]);
-        }
-        time.sector_times = sectors;
+        time.sector_times = sectorTimes[i];
         report.lap_times.push_back(time);
     }
-    for (int i = 0; i < penalties.size(); ++i)
+    for (const auto& penalty : penalties)
     {
         Report::Penalty p;
-        p.lap = penalties[i].lap;
-        p.penalty_time = penalties[i].penalty_time;
+        p.lap = penalty.lap;
+        p.penalty_time = penalty.penalty_time;
         report.final_time += p.penalty_time;
-        p.occurence_time = penalties[i].occurence_time;
-        p.position = penalties[i].position;
-        p.reason = penalty2str(penalties[i].reason);
+        p.occurence_time = penalty.occurence_time;
+        p.position = penalty.position;
+        p.reason = penalty2str(penalty.reason);
         report.penalties.push_back(p);
     }
 }

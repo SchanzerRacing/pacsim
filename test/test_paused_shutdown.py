@@ -7,10 +7,12 @@ import time
 from uuid import uuid4
 
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from pacsim.msg import FrontSteering
 from pacsim.srv import ClockTriggerAbsolute, ClockTriggerRelative
 import pytest
 import rclpy
 from rosgraph_msgs.msg import Clock
+from sensor_msgs.msg import JointState
 from std_srvs.srv import Empty
 
 
@@ -37,7 +39,8 @@ def simulation_args(tmp_path, prefix, **overrides):
     for name in [
         '/clock', '/tf', '/tf_static', '/joint_states', '/pacsim/finish_signal',
         '/pacsim/clock_trigger/absolute', '/pacsim/clock_trigger/relative',
-        '/pacsim/steering_setpoint', '/pacsim/torques_min', '/pacsim/torques_max',
+        '/pacsim/steering_setpoint', '/pacsim/front_steering_setpoint',
+        '/pacsim/torques_min', '/pacsim/torques_max',
         '/pacsim/wheelspeed_setpoints', '/pacsim/powerground_setpoint',
         '/pacsim/velocity', '/pacsim/wheelspeeds', '/pacsim/torques',
         '/pacsim/track/landmarks', '/pacsim/track/visualization',
@@ -134,6 +137,27 @@ def test_paused_shutdown(tmp_path, stop_method):
         wait_until_paused_at(target + 10_000_000)
 
         if stop_method == 'finish':
+            joint_samples = []
+            node.create_subscription(
+                JointState, prefix + '/joint_states', joint_samples.append, 100)
+            steering = node.create_publisher(
+                FrontSteering, prefix + '/pacsim/front_steering_setpoint', 1)
+            deadline = time.monotonic() + 3
+            while steering.get_subscription_count() == 0 and time.monotonic() < deadline:
+                rclpy.spin_once(node, timeout_sec=0.05)
+            assert steering.get_subscription_count() == 1
+            steering.publish(FrontSteering(column_angle=1.35, left_angle=0.28, right_angle=0.26))
+            wait_until_paused_at(advance(20_000_000))
+            assert joint_samples
+            assert joint_samples[-1].position[0] == 0.0
+            wait_until_paused_at(advance(80_000_000))
+            deadline = time.monotonic() + 3
+            while joint_samples[-1].position[0] != 0.28 and time.monotonic() < deadline:
+                rclpy.spin_once(node, timeout_sec=0.05)
+            joints = dict(zip(joint_samples[-1].name, joint_samples[-1].position))
+            assert joints['FL_steer'] == 0.28
+            assert joints['FR_steer'] == 0.26
+            assert joints['steering'] == -1.35
             finish.call_async(Empty.Request())
         else:
             process.send_signal(signal.SIGINT)

@@ -47,7 +47,7 @@ bool PacSim::step(double time, bool finish_requested)
 
   // Controls whose delays have elapsed take effect on the next integration step.
   if (steering_.availableDeadTime(time)) {
-    model_.setSteeringSetpointFront(steering_.getOldest());
+    model_.setSteeringFront(steering_.getOldest());
     model_.setSteeringSetpointRear(0.0);
   }
 
@@ -80,7 +80,12 @@ Report PacSim::report(double time)
 
 void PacSim::steer(double angle, double time)
 {
-  steering_.addVal(angle, time);
+  steer(model_.steeringFromColumn(angle), time);
+}
+
+void PacSim::steer(VehicleModelBicycle::FrontSteering angles, double time)
+{
+  steering_.addVal(angles, time);
 }
 
 void PacSim::setMinTorques(Wheels values, double time)

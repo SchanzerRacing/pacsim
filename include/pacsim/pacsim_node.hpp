@@ -20,6 +20,7 @@
 
 #include "configParser.hpp"
 #include "logger.hpp"
+#include "pacsim/msg/front_steering.hpp"
 #include "pacsim/msg/gnss.hpp"
 #include "pacsim/msg/perception_detections.hpp"
 #include "pacsim/msg/stamped_scalar.hpp"
@@ -115,6 +116,7 @@ private:
   std::shared_ptr<ScalarValueSensor> voltageSensorTS;
 
   rclcpp::Subscription<pacsim::msg::StampedScalar>::SharedPtr steering_sub_;
+  rclcpp::Subscription<pacsim::msg::FrontSteering>::SharedPtr front_steering_sub_;
   rclcpp::Subscription<pacsim::msg::Wheels>::SharedPtr min_torques_sub_;
   rclcpp::Subscription<pacsim::msg::Wheels>::SharedPtr max_torques_sub_;
   rclcpp::Subscription<pacsim::msg::Wheels>::SharedPtr wheel_speeds_sub_;

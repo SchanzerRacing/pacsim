@@ -69,18 +69,18 @@ bool reportToFile(Report report, std::string dir)
 
     out << YAML::Key << "laps";
     out << YAML::BeginSeq;
-    for (int i = 0; i < report.lap_times.size(); ++i)
+    for (const auto& lap : report.lap_times)
     {
         out << YAML::BeginMap;
         out << YAML::Key << "lap";
         out << YAML::BeginMap;
         out << YAML::Key << "time";
-        out << YAML::Value << report.lap_times[i].time;
+        out << YAML::Value << lap.time;
         out << YAML::Key << "sectors";
         out << YAML::Flow << YAML::BeginSeq;
-        for (int j = 0; j < report.lap_times[i].sector_times.size(); ++j)
+        for (double sector_time : lap.sector_times)
         {
-            out << report.lap_times[i].sector_times[j];
+            out << sector_time;
         }
         out << YAML::EndSeq;
         out << YAML::EndMap;
@@ -90,22 +90,22 @@ bool reportToFile(Report report, std::string dir)
 
     out << YAML::Key << "penalties";
     out << YAML::BeginSeq;
-    for (int i = 0; i < report.penalties.size(); ++i)
+    for (const auto& penalty : report.penalties)
     {
         out << YAML::BeginMap;
         out << YAML::Key << "penalty";
         out << YAML::BeginMap;
         out << YAML::Key << "lap";
-        out << YAML::Value << report.penalties[i].lap;
+        out << YAML::Value << penalty.lap;
         out << YAML::Key << "time";
-        out << YAML::Value << report.penalties[i].penalty_time;
+        out << YAML::Value << penalty.penalty_time;
         out << YAML::Key << "occurence_time";
-        out << YAML::Value << report.penalties[i].occurence_time;
+        out << YAML::Value << penalty.occurence_time;
         out << YAML::Key << "reason";
-        out << YAML::Value << report.penalties[i].reason;
+        out << YAML::Value << penalty.reason;
         out << YAML::Key << "car_position";
         out << YAML::Flow << YAML::BeginSeq;
-        out << report.penalties[i].position.x() << report.penalties[i].position.y() << report.penalties[i].position.z();
+        out << penalty.position.x() << penalty.position.y() << penalty.position.z();
         out << YAML::EndSeq;
         out << YAML::EndMap;
         out << YAML::EndMap;

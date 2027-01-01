@@ -3,6 +3,7 @@
 
 #include "logger.hpp"
 #include "types.hpp"
+#include <cstddef>
 #include <iostream>
 #include <string>
 
@@ -68,7 +69,7 @@ private:
 
     bool inLineSegement(Eigen::Vector2d a, Eigen::Vector2d b, Eigen::Vector2d position);
 
-    void evaluateTimeKeepingGateTrigger(Track track, double time, int index);
+    void evaluateTimeKeepingGateTrigger(Track track, double time, std::size_t i);
 
     std::string discipline2str(Discipline d);
 
@@ -85,8 +86,6 @@ private:
     bool started;
     double startedTime;
     int lapCount;
-
-    double lastTriggerTime;
 
     std::vector<double> lapTimes;
     std::vector<double> currentSectorTimes;

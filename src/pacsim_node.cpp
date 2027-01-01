@@ -37,6 +37,14 @@ PacSimNode::PacSimNode(const rclcpp::NodeOptions & options)
 
   steering_sub_ = create_subscription<pacsim::msg::StampedScalar>(
     "/pacsim/steering_setpoint", 1, std::bind(&PacSimNode::cbFuncLat, this, _1));
+  front_steering_sub_ = create_subscription<pacsim::msg::FrontSteering>(
+    "/pacsim/front_steering_setpoint", 1, [this](const pacsim::msg::FrontSteering & msg) {
+      if (std::isfinite(msg.column_angle) && std::isfinite(msg.left_angle) &&
+        std::isfinite(msg.right_angle))
+      {
+        engine->steer({msg.column_angle, msg.left_angle, msg.right_angle}, simTimeSeconds());
+      }
+    });
 
   min_torques_sub_ = create_subscription<pacsim::msg::Wheels>(
     "/pacsim/torques_min", 1, std::bind(&PacSimNode::cbFuncTorquesInverterMin, this, _1));

@@ -27,6 +27,7 @@ find_package(yaml-cpp REQUIRED)
 rosidl_generate_interfaces(
   ${PROJECT_NAME}
   "msg/StampedScalar.msg"
+  "msg/FrontSteering.msg"
   "msg/Wheels.msg"
   "msg/Landmark.msg"
   "msg/PerceptionDetections.msg"

@@ -7,6 +7,12 @@ class VehicleModelBicycle : public IVehicleModel
 {
 
 public:
+    struct FrontSteering {
+        double column_angle;
+        double left_angle;
+        double right_angle;
+    };
+
     VehicleModelBicycle()
     {
         this->position = Eigen::Vector3d(0.0, 0.0, 0.0);
@@ -71,8 +77,7 @@ public:
 
     double getSteeringWheelAngle()
     {
-        return (this->steeringAngles.FL > 0) ? this->steeringAngles.FL / this->innerSteeringRatio
-                                             : this->steeringAngles.FL / this->outerSteeringRatio;
+        return this->steeringColumnAngle;
     }
 
     double getVoltageTS() { return this->nominalVoltageTS; }
@@ -116,24 +121,29 @@ public:
 
     void setSteeringSetpointFront(double in) { setSteeringFront(in); }
 
-    void setSteeringSetpointRear(double in) { return; }
+    void setSteeringSetpointRear(double) {}
 
     void setPowerGroundSetpoint(double in) { this->powerGroundSetpoint = std::min(std::max(in, 0.0), 1.0); }
 
     void setSteeringFront(double in)
     {
-        double avgRatio = 0.5 * (this->innerSteeringRatio + this->outerSteeringRatio);
+        setSteeringFront(steeringFromColumn(in));
+    }
+
+    FrontSteering steeringFromColumn(double in) const
+    {
         if (in > 0)
         {
-            this->steeringAngles.FL = this->innerSteeringRatio * in;
-            this->steeringAngles.FR = this->outerSteeringRatio * in;
+            return {in, this->innerSteeringRatio * in, this->outerSteeringRatio * in};
         }
-        else
-        {
-            this->steeringAngles.FL = this->outerSteeringRatio * in;
-            this->steeringAngles.FR = this->innerSteeringRatio * in;
-        }
-        return;
+        return {in, this->outerSteeringRatio * in, this->innerSteeringRatio * in};
+    }
+
+    void setSteeringFront(const FrontSteering& steering)
+    {
+        this->steeringColumnAngle = steering.column_angle;
+        this->steeringAngles.FL = steering.left_angle;
+        this->steeringAngles.FR = steering.right_angle;
     }
 
     void setPosition(Eigen::Vector3d position) { this->position = position; }
@@ -145,14 +155,10 @@ public:
     }
 
     // ax, ay, rdot
-    Eigen::Vector3d getDynamicStates(double dt, Wheels frictionCoefficients)
+    Eigen::Vector3d getDynamicStates(double, Wheels frictionCoefficients)
     {
         double l = this->lr + this->lf;
         double vx = this->velocity.x();
-        double vy = this->velocity.y();
-        double ax = this->acceleration.x();
-        double ay = this->acceleration.y();
-        double r = this->angularVelocity.z();
         // Downforce
         double F_aero_downforce
             = 0.5 * 1.29 * this->aeroArea * this->cla * (vx * vx) + this->powerGroundSetpoint * this->powerGroundForce;
@@ -283,6 +289,7 @@ public:
     }
 
 private:
+    double steeringColumnAngle = 0.0;
     double lr = 0.72;
     double lf = 0.78;
     double sf = 1.15; // track width front

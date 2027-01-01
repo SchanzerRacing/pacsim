@@ -30,6 +30,7 @@ public:
   Report report(double time);
 
   void steer(double angle, double time);
+  void steer(VehicleModelBicycle::FrontSteering angles, double time);
   void setMinTorques(Wheels values, double time);
   void setMaxTorques(Wheels values, double time);
   void setWheelSpeeds(Wheels values, double time);
@@ -49,7 +50,7 @@ private:
   Track track_;
   std::unique_ptr<CompetitionLogic> competition_;
 
-  DeadTime<double> steering_{0.05};
+  DeadTime<VehicleModelBicycle::FrontSteering> steering_{0.05};
   DeadTime<Wheels> wheel_speeds_{0.02};
   DeadTime<Wheels> max_torques_{0.02};
   DeadTime<Wheels> min_torques_{0.02};
